@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -18,45 +19,66 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val scroll = ScrollView(this)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(64, 140, 64, 64)
         }
+        scroll.addView(layout)
 
-        val title = TextView(this).apply {
-            text = "HeyLaunch"
-            textSize = 32f
-        }
-
-        val desc = TextView(this).apply {
-            text = "\nقل: Hey WhatsApp أو Hey YouTube\nلفتح التطبيقات فوراً بالصوت.\n"
+        val statusText = TextView(this).apply {
+            text = "الحالة: جاهز للتشغيل"
             textSize = 16f
         }
 
-        val startBtn = Button(this).apply {
-            text = "تشغيل الاستماع في الخلفية"
-            setOnClickListener {
-                if (checkPermissions()) {
-                    startVoiceService()
-                } else {
-                    requestPermissions()
+        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
+            runOnUiThread {
+                statusText.text = "حدث خطأ:\n${throwable.javaClass.simpleName}\n${throwable.message}"
+            }
+        }
+
+        try {
+            val title = TextView(this).apply {
+                text = "HeyLaunch"
+                textSize = 32f
+            }
+
+            val desc = TextView(this).apply {
+                text = "\nقل: Hey WhatsApp أو Hey YouTube\nلفتح التطبيقات فوراً بالصوت.\n"
+                textSize = 16f
+            }
+
+            val startBtn = Button(this).apply {
+                text = "تشغيل الاستماع في الخلفية"
+                setOnClickListener {
+                    if (checkPermissions()) {
+                        startVoiceService(statusText)
+                    } else {
+                        requestPermissions()
+                    }
                 }
             }
-        }
 
-        val stopBtn = Button(this).apply {
-            text = "إيقاف"
-            setOnClickListener {
-                stopService(Intent(this@MainActivity, VoiceService::class.java))
-                Toast.makeText(this@MainActivity, "تم الإيقاف", Toast.LENGTH_SHORT).show()
+            val stopBtn = Button(this).apply {
+                text = "إيقاف"
+                setOnClickListener {
+                    stopService(Intent(this@MainActivity, VoiceService::class.java))
+                    statusText.text = "الحالة: تم الإيقاف"
+                    Toast.makeText(this@MainActivity, "تم الإيقاف", Toast.LENGTH_SHORT).show()
+                }
             }
-        }
 
-        layout.addView(title)
-        layout.addView(desc)
-        layout.addView(startBtn)
-        layout.addView(stopBtn)
-        setContentView(layout)
+            layout.addView(title)
+            layout.addView(desc)
+            layout.addView(startBtn)
+            layout.addView(stopBtn)
+            layout.addView(statusText)
+            setContentView(scroll)
+        } catch (e: Exception) {
+            statusText.text = "خطأ في الفتح:\n${e.javaClass.simpleName}\n${e.message}"
+            layout.addView(statusText)
+            setContentView(scroll)
+        }
     }
 
     private fun checkPermissions(): Boolean {
@@ -79,7 +101,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startVoiceService() {
+    private fun startVoiceService(statusText: TextView) {
         try {
             val intent = Intent(this, VoiceService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -87,9 +109,9 @@ class MainActivity : Activity() {
             } else {
                 startService(intent)
             }
-            Toast.makeText(this, "جاري الاستماع في الخلفية...", Toast.LENGTH_SHORT).show()
+            statusText.text = "الحالة: جاري الاستماع في الخلفية..."
         } catch (e: Exception) {
-            Toast.makeText(this, "خطأ: ${e.message}", Toast.LENGTH_LONG).show()
+            statusText.text = "خطأ في تشغيل الخدمة:\n${e.javaClass.simpleName}\n${e.message}"
         }
     }
 }
