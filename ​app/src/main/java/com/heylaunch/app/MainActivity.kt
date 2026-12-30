@@ -1,6 +1,7 @@
 package com.heylaunch.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -9,11 +10,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private val REQ_CODE = 101
 
@@ -22,7 +20,7 @@ class MainActivity : AppCompatActivity() {
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(64, 120, 64, 64)
+            setPadding(64, 140, 64, 64)
         }
 
         val title = TextView(this).apply {
@@ -31,7 +29,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val desc = TextView(this).apply {
-            text = "\nقل: Hey WhatsApp أو افتح يوتيوب\nلفتح التطبيقات فوراً بالصوت.\n"
+            text = "\nقل: Hey WhatsApp أو Hey YouTube\nلفتح التطبيقات فوراً بالصوت.\n"
             textSize = 16f
         }
 
@@ -62,28 +60,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkPermissions(): Boolean {
-        val audioOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val audioOk = if (Build.VERSION.SDK_INT >= 23) {
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        } else true
         val notifOk = if (Build.VERSION.SDK_INT >= 33) {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         } else true
         return audioOk && notifOk
     }
 
     private fun requestPermissions() {
-        val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) {
-            perms.add(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 23) {
+            val perms = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) {
+                perms.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            requestPermissions(perms.toTypedArray(), REQ_CODE)
         }
-        ActivityCompat.requestPermissions(this, perms.toTypedArray(), REQ_CODE)
     }
 
     private fun startVoiceService() {
-        val intent = Intent(this, VoiceService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+        try {
+            val intent = Intent(this, VoiceService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+            Toast.makeText(this, "جاري الاستماع في الخلفية...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "خطأ: ${e.message}", Toast.LENGTH_LONG).show()
         }
-        Toast.makeText(this, "جاري الاستماع في الخلفية...", Toast.LENGTH_SHORT).show()
     }
 }
